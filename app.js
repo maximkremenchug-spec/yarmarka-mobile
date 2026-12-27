@@ -187,6 +187,9 @@ function goHome(){
 }
 
 async function startScanner(){
+  // системный BarcodeDetector в iOS неверно читает UTF-8 байтовые сегменты с кириллицей —
+  // используем проверенный ZXing WASM-движок библиотеки qr-scanner
+  QrScanner._disableBarcodeDetector = true;
   show('screen-scan');
   const video = $('cam');
   state.scanner = new QrScanner(video, async result => {
