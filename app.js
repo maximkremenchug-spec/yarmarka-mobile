@@ -70,10 +70,29 @@ function selectAdmin(id, el){
 }
 
 $('auth-pass').addEventListener('input', updateLoginBtn);
+$('auth-pass').addEventListener('change', updateLoginBtn);
+$('auth-pass').addEventListener('keyup', updateLoginBtn);
 function updateLoginBtn(){
-  const ok = state.selectedAdminId && $('auth-pass').value.trim().length > 0;
+  if(!$('btn-login')) return;
+  const hasAdmin = !!state.selectedAdminId;
+  const hasPass = $('auth-pass') && $('auth-pass').value.trim().length > 0;
+  const ok = hasAdmin && hasPass;
   $('btn-login').disabled = !ok;
+  // на iOS автоподстановка пароля не вызывает событие input — перепроверяем в фоне
+  const msg = $('login-msg');
+  if(msg){
+    if(!ok){
+      const hint = !hasAdmin ? 'Выберите администратора в списке выше' : 'Введите пароль';
+      if(msg.textContent !== hint){ msg.textContent = hint; msg.style.color = '#6b7480'; }
+    } else if(msg.textContent === 'Выберите администратора в списке выше' || msg.textContent === 'Введите пароль'){
+      msg.textContent = ''; msg.style.color = '';
+    }
+  }
 }
+setInterval(() => {
+  const s = $('screen-auth');
+  if(s && s.classList.contains('active')) updateLoginBtn();
+}, 300);
 
 async function doLogin(){
   const adm = (state._admins||[]).find(a => a.user_id === state.selectedAdminId);
