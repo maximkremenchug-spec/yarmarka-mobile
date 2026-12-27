@@ -42,10 +42,21 @@ function toast(msg, type=''){
 // AUTH — список админов, выбор + пароль
 // ═══════════════════════════════════════════════════════════════
 async function loadAdminList(){
-  const { data, error } = await sb.from('admin_profiles').select('user_id, fio, role, login').order('login');
   const list = $('admin-list');
+  list.innerHTML = '<div style="color:var(--text2);font-size:13px;text-align:center;padding:12px">Загрузка списка администраторов…</div>';
+  const req = sb.from('admin_profiles').select('user_id, fio, role, login').order('login');
+  const timeout = new Promise(resolve => setTimeout(() => resolve({ __timeout: true }), 10000));
+  const r = await Promise.race([req, timeout]).catch(e => ({ error: { message: String(e) } }));
+  if(r && r.__timeout){
+    list.innerHTML = '<div style="color:#b45309;font-size:13px;text-align:center;padding:12px">База не отвечает (10 сек без ответа).<br>Включите VPN на телефоне или смените сеть.</div><button class="btn btn-2" style="margin-top:8px" onclick="loadAdminList()">Повторить загрузку</button>';
+    return;
+  }
+  const { data, error } = r;
   if(error || !data || !data.length){
-    list.innerHTML = '<div style="color:var(--text2);font-size:13px;text-align:center;padding:20px">Список администраторов пуст.<br>Создайте их в Supabase Auth.</div>';
+    const txt = error
+      ? (!error.code ? 'Нет связи с сервером базы.<br>Проверьте интернет или включите VPN на телефоне.' : ('Ошибка базы: ' + (error.message || '')))
+      : 'Список администраторов пуст.';
+    list.innerHTML = `<div style="color:var(--text2);font-size:13px;text-align:center;padding:12px">${txt}</div><button class="btn btn-2" style="margin-top:8px" onclick="loadAdminList()">Повторить</button>`;
     return;
   }
   list.innerHTML = data.map(a => `
@@ -792,7 +803,7 @@ checkSession();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 Object.assign(window, {
-  selectAdmin, doLogin, doLogout, setTab,
+  loadAdminList, selectAdmin, doLogin, doLogout, setTab,
   startScanner, stopScannerToHome, goHome,
   onEditExisting, onStatus, onType, onSumChange, saveAmounts,
   onShutter, cancelCamera, setSector,
