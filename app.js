@@ -578,7 +578,10 @@ async function submitPhoto(){
   if(!state.photoBlob){ toast('Нет фото', 'error'); return; }
   const today = new Date().toISOString().slice(0,10);
   const stamp = new Date().toISOString().replace(/[:.]/g,'-');
-  const filename = `${state.pavilion.id}/${stamp}.jpg`;
+  // Supabase Storage не принимает кириллицу в ключах файлов — кодируем номер павильона в ASCII-hex
+  const folderAscii = Array.from(new TextEncoder().encode(String(state.pavilion.id)))
+    .map(b => b.toString(16).padStart(2, '0')).join('');
+  const filename = `${folderAscii}/${stamp}.jpg`;
   const { error: upErr } = await sb.storage.from('checkin-photos').upload(filename, state.photoBlob, { contentType:'image/jpeg' });
   if(upErr){ toast('Не удалось загрузить фото: '+upErr.message, 'error'); return; }
 
