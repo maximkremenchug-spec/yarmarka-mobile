@@ -1,6 +1,6 @@
 // Минимальный service worker — кэширует "оболочку" приложения для оффлайн-старта.
 // Данные (павильоны, отправка чекинов) требуют сети.
-const CACHE = 'priemka-v15';
+const CACHE = 'priemka-v16';
 const SHELL = ['./', 'index.html', 'app.js', 'manifest.json', 'vendor/qrcode.js', 'vendor/supabase.js', 'vendor/qr-scanner.umd.min.js', 'vendor/qr-scanner-worker.min.js'];
 
 self.addEventListener('install', e => {

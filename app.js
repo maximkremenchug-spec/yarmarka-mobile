@@ -186,6 +186,20 @@ function goHome(){
   show('screen-home');
 }
 
+function extractQrText(r){
+  if(r === null || r === undefined) return '';
+  if(typeof r === 'string') return r;
+  if(typeof r === 'number' || typeof r === 'boolean') return String(r);
+  if(typeof r.data === 'string') return r.data;
+  if(typeof r.text === 'string') return r.text;
+  if(typeof r.rawValue === 'string') return r.rawValue;
+  if(r.data && typeof r.data === 'object'){
+    if(typeof r.data.data === 'string') return r.data.data;
+    if(typeof r.data.text === 'string') return r.data.text;
+  }
+  try { return JSON.stringify(r); } catch(e){ return String(r); }
+}
+
 async function startScanner(){
   // системный BarcodeDetector в iOS неверно читает UTF-8 байтовые сегменты с кириллицей —
   // используем проверенный ZXing WASM-движок библиотеки qr-scanner
@@ -193,7 +207,7 @@ async function startScanner(){
   show('screen-scan');
   const video = $('cam');
   state.scanner = new QrScanner(video, async result => {
-    const text = (result.data || result).toString().trim();
+    const text = extractQrText(result).trim();
     await stopScanner();
     await onQRDecoded(text);
   }, { highlightScanRegion:false, highlightCodeOutline:false, preferredCamera:'environment' });
