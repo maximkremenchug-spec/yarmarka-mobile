@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#00A148">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Учёт торговых мест</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ── токены (бренд green + salad) ── */
+  :root{
+    --green:#00A148; --greenDark:#007a37; --salad:#DDFFD9;
+    --text:#14181f; --text2:#6b7480; --text3:#9aa3b0;
+    --b1:#e1e5e3; --b2:#eef0f3; --sep:#f1f3f6; --bg:#f6f8f7;
+    --dark1:#10131a; --dark2:#0c0e13;
+    --red:#dc2626; --redSoft:#fef2f2; --amber:#d97706; --amberBg:#fff7ed; --amberB:#fed7aa;
+    --yellow:#ffd23f; --redBadge:#ff6b6b;
+    --disabled:#dfe4e1; --disabledTxt:#a7afaa;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;background:#fff;color:var(--text);overscroll-behavior:none;
+    font-family:'IBM Plex Sans',-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+  .mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+
+  .statusbar{height:env(safe-area-inset-top,24px);min-height:24px}
+  .safe-bottom{height:env(safe-area-inset-bottom,0)}
+
+  /* экраны */
+  .screen{flex:1;display:none;flex-direction:column;animation:fadein .25s ease}
+  .screen.active{display:flex}
+  .screen.dark{background:var(--dark1);color:#fff}
+  .screen.darker{background:var(--dark2);color:#fff}
+  @keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* кнопки */
+  .btn{display:flex;align-items:center;justify-content:center;width:100%;height:56px;border:none;border-radius:14px;
+    background:var(--green);color:#fff;font-weight:600;font-size:16px;cursor:pointer;font-family:inherit;
+    transition:transform .12s,opacity .12s}
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{background:var(--disabled);color:var(--disabledTxt);cursor:not-allowed}
+  .btn-2{background:#fff;color:var(--text);border:1.5px solid var(--b1)}
+  .btn-danger{background:#fff;color:var(--red);border:1.5px solid var(--red)}
+
+  /* поля */
+  .inp{width:100%;height:52px;padding:0 14px;border-radius:13px;border:1.5px solid var(--b1);
+    background:#fff;color:var(--text);font-size:15px;outline:none;font-family:inherit;-webkit-appearance:none}
+  .inp:focus{border-color:var(--green)}
+  .lbl{display:block;font-size:13px;color:var(--text2);font-weight:500;margin-bottom:6px}
+
+  /* ═══════════════ AUTH ═══════════════ */
+  .auth-wrap{flex:1;display:flex;flex-direction:column;padding:32px 24px 24px}
+  .auth-logo{width:64px;height:64px;border-radius:14px;background:var(--green);color:#fff;font-weight:700;font-size:28px;
+    display:flex;align-items:center;justify-content:center;margin:0 auto 18px}
+  .auth-title{font-size:23px;font-weight:700;letter-spacing:-.3px;text-align:center;margin:0 0 6px}
+  .auth-sub{font-size:14px;color:var(--text2);text-align:center;margin:0 0 24px}
+  .admin-list{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
+  .admin-row{display:flex;align-items:center;gap:12px;padding:14px;background:#fff;border:1.5px solid var(--b1);border-radius:14px;cursor:pointer;
+    transition:all .12s;font-family:inherit;text-align:left;width:100%}
+  .admin-row.selected{border-color:var(--green);background:var(--salad)}
+  .admin-row .avatar{width:42px;height:42px;border-radius:50%;background:var(--salad);color:var(--greenDark);
+    display:flex;align-items:center;justify-content:center;font-weight:700;flex:none;font-size:14px}
+  .admin-row.selected .avatar{background:#fff;color:var(--greenDark)}
+  .admin-row .body{flex:1;min-width:0}
+  .admin-row .name{font-size:15px;font-weight:600;color:var(--text)}
+  .admin-row .role{font-size:12px;color:var(--text2);margin-top:2px}
+  .admin-row .role.senior{color:var(--greenDark);font-weight:600}
+  .admin-row .radio{width:22px;height:22px;border-radius:50%;border:2px solid #cdd2da;flex:none;
+    display:flex;align-items:center;justify-content:center;transition:all .12s}
+  .admin-row.selected .radio{border-color:var(--green)}
+  .admin-row.selected .radio::after{content:'';width:10px;height:10px;border-radius:50%;background:var(--green)}
+  .auth-err{color:var(--red);font-size:13px;min-height:16px;text-align:center;margin-top:8px}
+
+  /* ═══════════════ TAB BAR ═══════════════ */
+  .with-tabs{padding-bottom:62px}
+  .tabbar{position:fixed;bottom:0;left:0;right:0;height:calc(62px + env(safe-area-inset-bottom,0));
+    padding-bottom:env(safe-area-inset-bottom,0);background:#fff;border-top:1px solid var(--b2);
+    display:flex;z-index:50}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--text2);
+    background:none;border:none;cursor:pointer;font-family:inherit;font-size:11px;font-weight:500;padding:8px 0}
+  .tab.active{color:var(--green)}
+  .tab svg{width:22px;height:22px;stroke-width:2}
+
+  /* ═══════════════ HOME ═══════════════ */
+  .home-wrap{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:34px 28px;text-align:center}
+  .qr-plate{width:88px;height:88px;border-radius:22px;background:var(--salad);
+    display:flex;align-items:center;justify-content:center;margin-bottom:22px;border:1px solid var(--green)}
+  .qr-plate span{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:26px;color:var(--greenDark)}
+  .home-title{font-size:23px;font-weight:700;margin:0 0 10px;letter-spacing:-.4px}
+  .home-sub{font-size:15px;color:var(--text2);max-width:280px;margin:0 0 28px;line-height:1.5}
+
+  /* ═══════════════ SCAN ═══════════════ */
+  .scan-wrap{flex:1;display:flex;flex-direction:column;padding:30px 28px 28px}
+  .scan-top{color:#fff;font-size:15px;font-weight:500;text-align:center;margin-bottom:26px}
+  .viewfinder{width:224px;height:224px;align-self:center;position:relative;background:rgba(255,255,255,.04);
+    border-radius:18px;overflow:hidden}
+  .viewfinder video{width:100%;height:100%;object-fit:cover}
+  .corner{position:absolute;width:22px;height:22px;border:3px solid var(--green)}
+  .corner.tl{top:0;left:0;border-right:none;border-bottom:none;border-top-left-radius:18px}
+  .corner.tr{top:0;right:0;border-left:none;border-bottom:none;border-top-right-radius:18px}
+  .corner.bl{bottom:0;left:0;border-right:none;border-top:none;border-bottom-left-radius:18px}
+  .corner.br{bottom:0;right:0;border-left:none;border-top:none;border-bottom-right-radius:18px}
+  .scanline{position:absolute;left:8%;right:8%;height:2px;background:var(--green);
+    box-shadow:0 0 12px 1px var(--green);animation:scanline 2.4s ease-in-out infinite}
+  @keyframes scanline{0%,100%{top:6%}50%{top:88%}}
+  .scan-hint{color:#8b94a3;font-size:12px;text-align:center;margin:24px 0 auto}
+  .scan-bottom{padding-bottom:10px}
+
+  /* ═══════════════ EXISTS / DIALOG ═══════════════ */
+  .center-wrap{flex:1;display:flex;flex-direction:column;padding:28px}
+  .center-inner{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+  .badge-label{font-size:13px;font-weight:600;color:var(--green);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+  .badge-label.warn{color:var(--amber)}
+  .num-big{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:40px;letter-spacing:-1px;margin:0 0 12px;line-height:1}
+  .num-big small{font-size:24px;color:var(--text2);font-weight:500;letter-spacing:0}
+  .sub-line{font-size:15px;color:var(--text2);margin-bottom:22px}
+  .meta-line{font-size:12px;color:var(--text3);margin-top:2px}
+  .alert-icon{width:60px;height:60px;border-radius:50%;background:var(--amberBg);border:1.5px solid var(--amberB);
+    display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;color:var(--amber);margin-bottom:18px}
+  .btn-group{width:100%;display:flex;flex-direction:column;gap:10px}
+
+  /* ═══════════════ CAMERA ═══════════════ */
+  .cam-wrap{flex:1;display:flex;flex-direction:column;padding:24px 24px 28px}
+  .cam-top{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:18px}
+  .cam-top .num{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:14px;color:#fff}
+  .cam-badge{font-size:11px;color:var(--redBadge);border:1px solid rgba(255,107,107,.5);padding:2px 7px;border-radius:6px;font-weight:600;letter-spacing:.5px}
+  .cam-viewport{flex:1;border-radius:14px;position:relative;overflow:hidden;
+    background:repeating-linear-gradient(135deg,#1b1f27 0 14px,#161a21 14px 28px)}
+  .cam-viewport video,.cam-viewport canvas{width:100%;height:100%;object-fit:cover;display:block}
+  .cam-placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5a6373}
+  .cam-date-tag{position:absolute;left:14px;bottom:14px;background:rgba(0,0,0,.55);padding:5px 9px;border-radius:6px;
+    font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;color:var(--yellow)}
+  .cam-hint{margin:14px 0 16px;font-size:12px;color:#8b94a3;text-align:center}
+  .cam-shutter{width:68px;height:68px;border-radius:50%;background:#fff;border:5px solid rgba(255,255,255,.35);
+    align-self:center;cursor:pointer;transition:transform .12s}
+  .cam-shutter:active{transform:scale(.94)}
+  .cam-cancel{background:none;border:none;color:#8b94a3;font-size:14px;align-self:center;margin-top:12px;cursor:pointer;font-family:inherit}
+
+  /* ═══════════════ SUCCESS ═══════════════ */
+  .ok-wrap{flex:1;display:flex;flex-direction:column;padding:28px}
+  .ok-inner{flex:1;display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:6vh}
+  .ok-circle{width:60px;height:60px;border-radius:50%;background:var(--salad);border:1.5px solid var(--green);
+    display:flex;align-items:center;justify-content:center;margin-bottom:20px}
+  .ok-circle span{color:var(--greenDark);font-size:28px;font-weight:700}
+  .ok-title{font-size:20px;font-weight:700;margin:0 0 6px}
+  .ok-sub{font-size:14px;color:var(--text2);margin:0 0 22px}
+  .ok-sub .mono{color:var(--text)}
+  .photo-preview{width:172px;height:172px;border-radius:14px;overflow:hidden;position:relative;
+    background:repeating-linear-gradient(135deg,#eef0f3 0 14px,#e4e7ec 14px 28px);
+    display:flex;align-items:center;justify-content:center;margin-bottom:22px}
+  .photo-preview img,.photo-preview canvas{width:100%;height:100%;object-fit:cover;display:block}
+  .photo-preview .date-tag{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.6);padding:3px 7px;border-radius:5px;
+    font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;color:var(--yellow)}
+
+  /* ═══════════════ TYPE ═══════════════ */
+  .type-wrap{flex:1;display:flex;flex-direction:column;padding:28px}
+  .type-cards{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+  .type-card{display:flex;align-items:center;gap:14px;padding:22px;background:#fff;border:1.5px solid var(--b1);
+    border-radius:16px;cursor:pointer;transition:all .15s;font-family:inherit;text-align:left;width:100%}
+  .type-card:hover,.type-card:active{border-color:var(--green);background:var(--salad);transform:scale(.99)}
+  .type-card .icon{width:46px;height:46px;border-radius:12px;background:var(--salad);color:var(--greenDark);
+    display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:18px;flex:none}
+  .type-card .name{font-size:17px;font-weight:600}
+  .type-card .desc{font-size:13px;color:var(--text2);margin-top:2px}
+
+  /* ═══════════════ AMOUNTS ═══════════════ */
+  .form-wrap{flex:1;display:flex;flex-direction:column}
+  .form-head{padding:24px 24px 8px}
+  .form-title{font-size:22px;font-weight:700;letter-spacing:-.3px;margin:6px 0 0}
+  .form-body{flex:1;overflow-y:auto;padding:8px 24px 16px}
+  .role-banner{margin:0 0 14px;padding:11px 14px;border-radius:10px;font-size:12px;line-height:1.4}
+  .role-banner.senior{background:var(--salad);color:var(--greenDark)}
+  .role-banner.admin{background:var(--amberBg);color:var(--amber);border:1px solid var(--amberB)}
+
+  .amount-row{display:flex;align-items:center;gap:12px;padding:14px;background:#fff;border:1px solid var(--b1);border-radius:14px;margin-bottom:10px}
+  .amount-row .pos{flex:1;font-size:15px;font-weight:600}
+  .amount-row .sum-inp{width:130px;height:42px;border:1.5px solid var(--b1);border-radius:10px;
+    padding:0 32px 0 10px;font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600;text-align:right;
+    outline:none;background:#fff;color:var(--text);position:relative}
+  .sum-wrap{position:relative;width:130px}
+  .sum-wrap::after{content:'₽';position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--text2);font-size:14px;pointer-events:none}
+  .sum-wrap.locked::before{content:'';position:absolute;left:8px;top:50%;transform:translateY(-50%);width:14px;height:14px;
+    background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa3b0' stroke-width='2'><rect x='3' y='11' width='18' height='10' rx='2'/><path d='M7 11V7a5 5 0 0 1 10 0v4'/></svg>") no-repeat center/contain;z-index:1}
+  .sum-wrap.locked .sum-inp{padding-left:28px;background:var(--bg);color:var(--text2)}
+  .sum-wrap.editable .sum-inp{border-color:var(--green);background:var(--salad)}
+  .amount-row .box{width:26px;height:26px;border-radius:7px;border:1.5px solid #cdd2da;background:#fff;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none;transition:all .12s}
+  .amount-row .box.checked{background:var(--green);border-color:var(--green)}
+  .amount-row .box.checked::after{content:'✓';color:#fff;font-weight:700;font-size:14px}
+  .amount-row .box-lbl{font-size:11px;color:var(--text2);margin-right:4px}
+
+  .debt-card{margin-top:8px;padding:14px;border:1.5px dashed var(--b1);border-radius:14px;background:#fff}
+  .debt-card .top{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--text2);margin-bottom:6px}
+  .debt-card .val{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+  .debt-card .dot{width:10px;height:10px;border-radius:50%}
+  .debt-card .dot.red{background:var(--red)}
+  .debt-card .dot.green{background:#16a34a}
+
+  .total-line{display:flex;justify-content:space-between;align-items:baseline;margin-top:18px;padding:14px;background:var(--salad);border-radius:14px}
+  .total-line .l{font-size:14px;color:var(--greenDark);font-weight:600}
+  .total-line .v{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:22px;color:var(--greenDark)}
+
+  .form-foot{padding:14px 24px 24px;background:#fff;border-top:1px solid var(--sep)}
+
+  /* ═══════════════ DONE ═══════════════ */
+  .summary-card{width:100%;background:#fff;border:1px solid var(--b1);border-radius:14px;overflow:hidden;margin-top:6px;text-align:left}
+  .summary-card .row{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;border-bottom:1px solid var(--sep);font-size:14px}
+  .summary-card .row:last-child{border-bottom:none}
+  .summary-card .row .l{color:var(--text2)}
+  .summary-card .row .v{font-weight:600}
+  .summary-card .row .v.empty{color:var(--text3);font-weight:400}
+  .summary-card .row.total{background:var(--salad)}
+  .summary-card .row.total .l{color:var(--greenDark);font-weight:700}
+  .summary-card .row.total .v{font-family:'IBM Plex Mono',monospace;color:var(--greenDark);font-size:17px}
+
+  /* ═══════════════ СВОДКА ═══════════════ */
+  .summary-wrap{flex:1;padding:24px 20px 20px;overflow-y:auto}
+  .summary-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+  .summary-head .h{font-size:21px;font-weight:700}
+  .live{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2)}
+  .live::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--green);animation:p 1.5s ease-in-out infinite}
+  @keyframes p{50%{opacity:.4}}
+  .seg{display:flex;background:#f1f4f2;border-radius:11px;padding:4px;margin-bottom:18px}
+  .seg button{flex:1;padding:10px;border:none;background:transparent;font-family:inherit;font-size:13px;font-weight:600;color:var(--text2);cursor:pointer;border-radius:9px;transition:all .15s}
+  .seg button.active{background:var(--green);color:#fff}
+  .hero{background:var(--salad);padding:22px;border-radius:18px;margin-bottom:14px}
+  .hero .l{font-size:13px;color:var(--greenDark);font-weight:600;margin-bottom:6px}
+  .hero .v{font-family:'IBM Plex Mono',monospace;font-size:38px;font-weight:700;color:var(--greenDark);line-height:1;letter-spacing:-1px}
+  .hero .sub{font-size:12px;color:var(--text2);margin-top:8px}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+  .tile{background:#fff;border:1px solid var(--b1);border-radius:14px;padding:16px}
+  .tile .l{font-size:12px;color:var(--text2);margin-bottom:6px}
+  .tile .v{font-family:'IBM Plex Mono',monospace;font-size:30px;font-weight:700;line-height:1}
+  .tile.green .v{color:var(--greenDark)}
+  .progress{background:#f1f4f2;height:8px;border-radius:4px;overflow:hidden;margin-bottom:8px}
+  .progress > div{height:100%;background:var(--green);transition:width .4s ease}
+  .progress-row{display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-bottom:18px}
+  .records{display:flex;flex-direction:column;gap:8px}
+  .rec{background:#fff;border:1px solid var(--b1);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+  .rec .l{flex:1;min-width:0}
+  .rec .num{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:14px;margin-bottom:2px}
+  .rec .meta{font-size:11px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rec .r{text-align:right;margin-left:10px}
+  .rec .sum{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:14px}
+  .rec .badge{display:inline-block;font-size:10px;padding:2px 7px;border-radius:5px;margin-top:3px;font-weight:600}
+  .rec .badge.sdano{background:var(--salad);color:var(--greenDark)}
+  .rec .badge.ne_sdano{background:var(--redSoft);color:var(--red)}
+  .empty-records{text-align:center;color:var(--text3);font-size:13px;padding:20px}
+
+  /* ═══════════════ ПРОФИЛЬ ═══════════════ */
+  .profile-wrap{flex:1;padding:24px 20px 20px;overflow-y:auto}
+  .profile-card{background:var(--salad);padding:22px;border-radius:18px;display:flex;align-items:center;gap:16px;margin-bottom:18px}
+  .profile-card .avatar{width:60px;height:60px;border-radius:50%;background:#fff;color:var(--greenDark);
+    display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700}
+  .profile-card .who{font-size:18px;font-weight:700;color:var(--text)}
+  .profile-card .role{font-size:13px;color:var(--greenDark);font-weight:600;margin-top:2px}
+  .profile-card .login{font-size:12px;color:var(--text2);margin-top:4px}
+  .profile-stats{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+  .profile-stat{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:#fff;border:1px solid var(--b1);border-radius:12px}
+  .profile-stat .l{font-size:14px;color:var(--text2)}
+  .profile-stat .v{font-size:14px;font-weight:600}
+  .profile-note{font-size:12px;color:var(--text3);text-align:center;margin:20px 0}
+
+  /* ═══════════════ QR OVERLAY (код места на экране) ═══════════════ */
+  .qr-overlay{position:fixed;inset:0;background:rgba(12,14,19,.96);z-index:200;display:none;
+    flex-direction:column;align-items:center;justify-content:center;padding:28px}
+  .qr-overlay.active{display:flex}
+  .qr-card{background:#fff;border-radius:20px;padding:26px 24px;width:100%;max-width:340px;text-align:center;
+    display:flex;flex-direction:column;gap:4px}
+  .qr-card .t{font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:1px}
+  .qr-card .n{font-family:'IBM Plex Mono',monospace;font-size:32px;font-weight:700;margin:0}
+  .qr-card .s{font-size:13px;color:var(--text2);margin:0 0 12px}
+  .qr-box{width:240px;height:240px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center}
+  .qr-box svg{width:100%;height:100%}
+  .qr-note{font-size:12px;color:var(--text3);margin:0 0 16px;line-height:1.5}
+
+  /* ═══════════════ IMPORT ПЛАНА ═══════════════ */
+  .imp-wrap{flex:1;padding:24px 20px 20px;overflow-y:auto}
+  .imp-lead{font-size:13px;color:var(--text2);line-height:1.5;margin:0 0 16px}
+  .imp-warn-row{display:block;font-size:13px;margin:16px 0;padding:12px 14px;border:1px solid var(--amberB);
+    background:var(--amberBg);border-radius:12px;cursor:pointer}
+  .imp-warn-row input{width:18px;height:18px;vertical-align:-3px}
+  .imp-warn-row .sub{display:block;font-size:12px;color:var(--amber);margin-top:4px;line-height:1.4}
+  .imp-result{font-size:13px;margin-top:14px;text-align:center;min-height:18px;color:var(--text2)}
+  .imp-result .imp-err{color:var(--red)}
+  .imp-note{font-size:12px;color:var(--text3);text-align:center;margin-top:20px}
+
+  /* toast */
+  .toast{position:fixed;top:env(safe-area-inset-top,20px);left:50%;transform:translateX(-50%);
+    background:rgba(20,24,31,.92);color:#fff;padding:10px 18px;border-radius:10px;font-size:13px;z-index:9999;
+    animation:fadein .2s;max-width:90%;text-align:center}
+  .toast.error{background:var(--red)}
+  .toast.success{background:var(--green)}
+  .spin{display:inline-block;width:16px;height:16px;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="statusbar"></div>
+
+<!-- ═══════════════ AUTH ═══════════════ -->
+<div class="screen active" id="screen-auth">
+  <div class="auth-wrap">
+    <div class="auth-logo">У</div>
+    <h1 class="auth-title">Вход для администратора</h1>
+    <p class="auth-sub">Без авторизации работа невозможна</p>
+    <div class="admin-list" id="admin-list">
+      <!-- список загружается из admin_profiles -->
+    </div>
+    <div style="margin-bottom:14px">
+      <label class="lbl">Пароль</label>
+      <input class="inp" id="auth-pass" type="password" autocomplete="current-password" placeholder="••••••••">
+    </div>
+    <button class="btn" id="btn-login" onclick="doLogin()" disabled>Войти</button>
+    <div class="auth-err" id="login-msg"></div>
+  </div>
+</div>
+
+<!-- ═══════════════ SCANNER TAB (home) ═══════════════ -->
+<div class="screen with-tabs" id="screen-home">
+  <div class="home-wrap">
+    <div class="qr-plate"><span>QR</span></div>
+    <h1 class="home-title">Сканирование места</h1>
+    <p class="home-sub">Отсканируйте QR-код торгового места, чтобы внести данные</p>
+    <button class="btn" style="max-width:340px" onclick="startScanner()">Сканировать QR-код</button>
+  </div>
+</div>
+
+<!-- ═══════════════ SCAN ═══════════════ -->
+<div class="screen dark with-tabs" id="screen-scan">
+  <div class="scan-wrap">
+    <div class="scan-top">Наведите камеру на QR-код</div>
+    <div class="viewfinder">
+      <video id="cam" autoplay muted playsinline></video>
+      <span class="corner tl"></span><span class="corner tr"></span>
+      <span class="corner bl"></span><span class="corner br"></span>
+      <div class="scanline"></div>
+    </div>
+    <p class="scan-hint">Номер места считывается только из QR-кода</p>
+    <div class="scan-bottom">
+      <button class="btn btn-2" style="color:#fff;background:transparent;border-color:rgba(255,255,255,.2)" onclick="stopScannerToHome()">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ EXISTS ═══════════════ -->
+<div class="screen with-tabs" id="screen-exists">
+  <div class="center-wrap">
+    <div class="center-inner">
+      <div class="alert-icon">!</div>
+      <div class="num-big mono"><small>№ </small><span id="ex-num">—</span></div>
+      <p class="sub-line" style="max-width:300px">Данные по данному месту уже были отправлены. Хотите внести изменения?</p>
+      <p class="meta-line" id="ex-meta"></p>
+    </div>
+    <div class="btn-group">
+      <button class="btn" onclick="onEditExisting()">Изменить</button>
+      <button class="btn btn-2" onclick="showQrOverlay()">Показать QR места</button>
+      <button class="btn btn-2" onclick="goHome()">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ DIALOG ═══════════════ -->
+<div class="screen with-tabs" id="screen-dialog">
+  <div class="center-wrap">
+    <div class="center-inner">
+      <div class="badge-label" id="dlg-label">КОД СЧИТАН</div>
+      <div class="num-big mono"><small>№ </small><span id="dlg-num">—</span></div>
+      <p class="sub-line" id="dlg-info">Выберите статус места</p>
+    </div>
+    <div class="btn-group">
+      <button class="btn" onclick="onStatus('sdano')">Сдано</button>
+      <button class="btn btn-2" onclick="onStatus('ne_sdano')">Не сдано</button>
+      <button class="btn btn-2" onclick="showQrOverlay()">Показать QR места</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ CAMERA ═══════════════ -->
+<div class="screen darker with-tabs" id="screen-camera">
+  <div class="cam-wrap">
+    <div class="cam-top">
+      <span class="num mono">№ <span id="cam-num">—</span></span>
+      <span class="cam-badge">НЕ СДАНО</span>
+    </div>
+    <div class="cam-viewport" id="cam-viewport">
+      <video id="cam-video" autoplay muted playsinline style="display:none"></video>
+      <canvas id="cam-canvas" style="display:none"></canvas>
+      <div class="cam-placeholder" id="cam-ph">[ объект в кадре ]</div>
+      <div class="cam-date-tag mono" id="cam-date-tag"></div>
+    </div>
+    <p class="cam-hint">Дата проставляется на фото автоматически</p>
+    <button class="cam-shutter" id="cam-shutter" onclick="onShutter()"></button>
+    <button class="cam-cancel" onclick="cancelCamera()">Отмена</button>
+  </div>
+</div>
+
+<!-- ═══════════════ PHOTO DONE ═══════════════ -->
+<div class="screen with-tabs" id="screen-photo-done">
+  <div class="ok-wrap">
+    <div class="ok-inner">
+      <div class="ok-circle"><span>✓</span></div>
+      <h2 class="ok-title">Фото сохранено</h2>
+      <p class="ok-sub">Привязано к месту <span class="mono" id="pd-num">№ —</span> · Статус: Не сдано</p>
+      <div class="photo-preview" id="pd-preview"></div>
+      <p class="meta-line" id="pd-meta"></p>
+    </div>
+    <button class="btn" onclick="goHome()">Готово</button>
+  </div>
+</div>
+
+<!-- ═══════════════ TYPE ═══════════════ -->
+<div class="screen with-tabs" id="screen-type">
+  <div class="type-wrap">
+    <div class="form-head" style="padding:24px 0 8px">
+      <div class="badge-label" id="type-label">СДАНО · № <span id="type-num" class="mono">—</span></div>
+      <h2 class="form-title" style="margin-top:6px">Тип объекта</h2>
+    </div>
+    <div class="type-cards">
+      <button class="type-card" id="type-veg" onclick="onType('ovoshnoy')">
+        <div class="icon">О</div>
+        <div><div class="name">Овощной</div><div class="desc">КФК, терминал, угловые, приставки</div></div>
+      </button>
+      <button class="type-card" id="type-reg" onclick="onType('region')">
+        <div class="icon">Р</div>
+        <div><div class="name">Регион</div><div class="desc">КФК, угл/пристав</div></div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ AMOUNTS ═══════════════ -->
+<div class="screen with-tabs" id="screen-amounts">
+  <div class="form-wrap">
+    <div class="form-head">
+      <div class="badge-label" id="am-label">—</div>
+      <h2 class="form-title">Суммы по позициям</h2>
+    </div>
+    <div class="form-body">
+      <div class="role-banner" id="role-banner">—</div>
+
+      <!-- Позиции (динамически) -->
+      <div id="amounts-rows"></div>
+
+      <!-- Долг -->
+      <div class="debt-card">
+        <div class="top"><span>Долг · из программы</span></div>
+        <div class="val">
+          <span class="dot" id="debt-dot"></span>
+          <span id="debt-text">—</span>
+        </div>
+      </div>
+
+      <!-- Итого -->
+      <div class="total-line">
+        <span class="l">Итого к зачёту</span>
+        <span class="v mono" id="am-total">0 ₽</span>
+      </div>
+    </div>
+    <div class="form-foot">
+      <button class="btn" id="btn-amounts-save" onclick="saveAmounts()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ DONE ═══════════════ -->
+<div class="screen with-tabs" id="screen-done">
+  <div class="ok-wrap">
+    <div class="ok-inner">
+      <div class="ok-circle"><span>✓</span></div>
+      <h2 class="ok-title" id="done-title">Данные отправлены</h2>
+      <p class="ok-sub">Привязано к месту <span class="mono" id="dn-num">№ —</span></p>
+      <div class="summary-card" id="dn-summary"></div>
+    </div>
+    <button class="btn" onclick="goHome()">Готово</button>
+  </div>
+</div>
+
+<!-- ═══════════════ SUMMARY TAB ═══════════════ -->
+<div class="screen with-tabs" id="screen-summary">
+  <div class="summary-wrap">
+    <div class="summary-head">
+      <div class="h">Моя сводка за день</div>
+      <div class="live">В реальном времени</div>
+    </div>
+    <div class="seg">
+      <button id="seg-veg" class="active" onclick="setSector('ovoshnoy')">Овощной</button>
+      <button id="seg-reg" onclick="setSector('region')">Регион</button>
+    </div>
+    <div class="hero">
+      <div class="l">Сумма аренды за день</div>
+      <div class="v mono" id="sum-amount">0 ₽</div>
+      <div class="sub" id="sum-sub">Всего поступлений</div>
+    </div>
+    <div class="tiles">
+      <div class="tile green"><div class="l">Обработано</div><div class="v mono" id="sum-processed">0</div></div>
+      <div class="tile"><div class="l">Не сдано</div><div class="v mono" id="sum-ne">0</div></div>
+    </div>
+    <div class="progress"><div id="sum-bar" style="width:0%"></div></div>
+    <div class="progress-row">
+      <span><span id="sum-sdano">0</span> сдано</span>
+      <span><span id="sum-ne2">0</span> не сдано</span>
+    </div>
+    <div class="records" id="sum-records">
+      <div class="empty-records">Пока нет записей по этому сектору</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ PROFILE TAB ═══════════════ -->
+<div class="screen with-tabs" id="screen-profile">
+  <div class="profile-wrap">
+    <div class="profile-card">
+      <div class="avatar" id="pr-avatar">—</div>
+      <div>
+        <div class="who" id="pr-fio">—</div>
+        <div class="role" id="pr-role">—</div>
+        <div class="login" id="pr-login"></div>
+      </div>
+    </div>
+    <div class="profile-stats">
+      <div class="profile-stat"><span class="l">Права на редактирование сумм</span><span class="v" id="pr-edit">—</span></div>
+      <div class="profile-stat"><span class="l">Обработано мной сегодня</span><span class="v" id="pr-count">0</span></div>
+      <div class="profile-stat"><span class="l">Смена начата</span><span class="v" id="pr-shift">—</span></div>
+    </div>
+    <p class="profile-note">Каждое действие сохраняется с ФИО администратора и временем</p>
+    <button class="btn btn-2" id="btn-import" style="display:none;margin-bottom:10px" onclick="openImport()">Импорт плана (JSON)</button>
+    <button class="btn btn-danger" onclick="doLogout()">Выйти из аккаунта</button>
+  </div>
+</div>
+
+<!-- ═══════════════ TAB BAR ═══════════════ -->
+<nav class="tabbar" id="tabbar" style="display:none">
+  <button class="tab active" id="tab-scanner" onclick="setTab('scanner')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3"/><path d="M8 9h8v6H8z"/></svg>
+    Сканер
+  </button>
+  <button class="tab" id="tab-summary" onclick="setTab('summary')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="4" y="13" width="4" height="7"/><rect x="10" y="9" width="4" height="11"/><rect x="16" y="5" width="4" height="15"/></svg>
+    Сводка
+  </button>
+  <button class="tab" id="tab-profile" onclick="setTab('profile')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg>
+    Профиль
+  </button>
+</nav>
+
+<!-- ═══════════════ QR OVERLAY ═══════════════ -->
+<div class="qr-overlay" id="qr-overlay">
+  <div class="qr-card">
+    <div class="t">QR торгового места</div>
+    <div class="n mono">№ <span id="qr-ov-num">—</span></div>
+    <p class="s" id="qr-ov-sub">—</p>
+    <div class="qr-box" id="qr-ov-box"></div>
+    <p class="qr-note">Этот код можно показать вместо стикера — при сканировании откроется это же место</p>
+    <button class="btn" onclick="hideQrOverlay()">Закрыть</button>
+  </div>
+</div>
+
+<!-- ═══════════════ IMPORT ПЛАНА ═══════════════ -->
+<div class="screen with-tabs" id="screen-import">
+  <div class="imp-wrap">
+    <div class="summary-head"><div class="h">Импорт плана</div></div>
+    <p class="imp-lead">Загрузите файл плана (JSON — кнопка «Сохранить» в программе «План» или её autosave).
+      Все места С2 и С5 разом попадут в базу приложения с арендаторами и ставками.</p>
+    <input type="file" id="imp-file" accept=".json,application/json" style="display:none" onchange="onImportFile(event)">
+    <button class="btn btn-2" onclick="$('imp-file').click()">Выбрать файл плана…</button>
+    <div id="imp-preview" style="display:none">
+      <div class="tiles" style="margin-top:16px">
+        <div class="tile green"><div class="l">Всего мест</div><div class="v mono" id="imp-total">0</div></div>
+        <div class="tile"><div class="l">С5 Овощной</div><div class="v mono" id="imp-c5">0</div></div>
+      </div>
+      <div class="tiles">
+        <div class="tile"><div class="l">С2 Бабушкин</div><div class="v mono" id="imp-c2">0</div></div>
+        <div class="tile"><div class="l">Прочие (пропущено)</div><div class="v mono" id="imp-skip">0</div></div>
+      </div>
+      <label class="imp-warn-row">
+        <input type="checkbox" id="imp-del">
+        Удалить из базы места, которых нет в файле
+        <span class="sub">⚠️ Вместе со старыми местами безвозвратно сотрётся история их приёмок (чекины).</span>
+      </label>
+      <button class="btn" id="imp-run" onclick="runImport()">Загрузить в базу</button>
+      <div class="imp-result" id="imp-result"></div>
+    </div>
+    <p class="imp-note">Импорт доступен только старшему администратору. Действие записывается в журнал с ФИО.</p>
+  </div>
+</div>
+
+<div class="safe-bottom"></div>
+
+<script src="vendor/supabase.js"></script>
+<script src="vendor/qr-scanner.umd.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
