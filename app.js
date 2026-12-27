@@ -208,7 +208,22 @@ function latinToCyr(s){
   return s.replace(/[oOcCaepPxXkmMtT]/g, ch => map[ch] || ch);
 }
 
+function manualOpenPavilion(){
+  const el = $('manual-id');
+  const v = el ? el.value.trim() : '';
+  if(!v){ toast('Введите номер места', 'error'); return; }
+  onQRDecoded(v);
+}
+
+function showScanDebug(raw, okMsg){
+  const el = $('last-scan-info');
+  if(!el) return;
+  const hex = [...String(raw)].map(ch => ch.codePointAt(0).toString(16).padStart(4, '0')).join(' ');
+  el.innerHTML = (okMsg || 'Считано сканером:') + ' «' + String(raw).replace(/</g,'&lt;').replace(/>/g,'&gt;') + '»<br><span style="opacity:.7">коды: ' + hex + '</span>';
+}
+
 async function onQRDecoded(rawText){
+  showScanDebug(rawText);
   let pavId = rawText;
   try { const j = JSON.parse(rawText); if(j && j.id) pavId = String(j.id); } catch{}
   pavId = String(pavId).trim();
@@ -270,6 +285,7 @@ async function onQRDecoded(rawText){
     return;
   }
   pavId = String(data.id); // используем точный номер из базы
+  showScanDebug(rawText, 'Место найдено:');
   state.pavilion = data;
 
   // проверяем — есть ли уже чекин на сегодня
@@ -803,7 +819,7 @@ checkSession();
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 Object.assign(window, {
-  loadAdminList, selectAdmin, doLogin, doLogout, setTab,
+  loadAdminList, manualOpenPavilion, selectAdmin, doLogin, doLogout, setTab,
   startScanner, stopScannerToHome, goHome,
   onEditExisting, onStatus, onType, onSumChange, saveAmounts,
   onShutter, cancelCamera, setSector,

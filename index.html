@@ -331,6 +331,14 @@
     <h1 class="home-title">Сканирование места</h1>
     <p class="home-sub">Отсканируйте QR-код торгового места, чтобы внести данные</p>
     <button class="btn" style="max-width:340px" onclick="startScanner()">Сканировать QR-код</button>
+    <div style="width:100%;max-width:340px;margin-top:22px;padding-top:16px;border-top:1px solid var(--b2)">
+      <div style="font-size:13px;color:var(--text2);font-weight:600;margin-bottom:8px">Или введите номер вручную</div>
+      <div style="display:flex;gap:8px">
+        <input class="inp" id="manual-id" placeholder="№ места (напр. 2о)" style="flex:1;height:48px" onkeydown="if(event.key==='Enter')manualOpenPavilion()">
+        <button class="btn" style="width:auto;padding:0 18px;height:48px" onclick="manualOpenPavilion()">Открыть</button>
+      </div>
+    </div>
+    <div id="last-scan-info" style="margin-top:14px;font-size:12px;color:var(--text3);max-width:340px;text-align:center;word-break:break-all"></div>
   </div>
 </div>
 
@@ -599,6 +607,6 @@
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qr-scanner.umd.min.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="app.js?v=20261228"></script>
+<script src="app.js?v=20261228b"></script>
 </body>
 </html>
